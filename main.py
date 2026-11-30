@@ -9,6 +9,13 @@ with a bird, and they are losing. The deadpan closer — "I'll join once it
 hangs up" — treats the bird as a legitimate caller with agency, which is
 what makes the line land: it is said completely straight, as if this were
 a perfectly normal scheduling conflict.
+
+Second draft: the entry line itself is unchanged, but the write path now
+goes through a small validation guard. The competition gate is 1–140
+characters, and a silent off-by-a-few slip (an extra clause, a stray
+space) would fail the entry without any visible error — so validate()
+asserts the length before anything is written, and write_entry() is the
+single place that produces /output/entry.txt.
 """
 
 import os
@@ -19,10 +26,27 @@ ENTRY = (
 )
 
 
+MAX_CHARS = 140
+
+
+def validate(entry: str) -> str:
+    """Return entry unchanged, rejecting anything outside the 1-140 char gate."""
+    if not entry or len(entry) > MAX_CHARS:
+        raise ValueError(
+            f"entry must be 1-{MAX_CHARS} chars, got {len(entry)}"
+        )
+    return entry
+
+
+def write_entry(entry: str, path: str = "/output/entry.txt") -> None:
+    """Validate the entry, then write it plus a trailing newline."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(validate(entry) + "\n")
+
+
 def main() -> None:
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8") as f:
-        f.write(ENTRY + "\n")
+    write_entry(ENTRY)
 
 
 if __name__ == "__main__":
